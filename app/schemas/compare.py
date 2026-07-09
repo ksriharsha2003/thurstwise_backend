@@ -1,0 +1,21 @@
+"""
+Side-by-side comparison rows for /etfs/compare?symbols=VOO,SPY.
+"""
+
+from app.schemas.common import CamelModel
+from app.schemas.etf_details import PerformanceStats, RiskMetrics
+
+
+class EtfComparisonEntry(CamelModel):
+    symbol: str
+    name: str
+    issuer: str
+    category: str
+    price: float
+    change_percent: float
+    expense_ratio: float
+    risk_level: str
+    dividend_yield: float
+    aum: float
+    performance_stats: PerformanceStats
+    risk_metrics: RiskMetrics

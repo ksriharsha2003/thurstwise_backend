@@ -7,7 +7,10 @@ dockerfilePath = "Dockerfile"
 # Migrations are bounded by `timeout` and non-fatal: the schema is Alembic-managed and
 # usually already current, so a hung/failed migration must not block serving —
 # /health/ready surfaces any real DB problem once the app is up.
-startCommand = "echo '[boot] running migrations' && (timeout -k 10 60 alembic upgrade head && echo '[boot] migrations done' || echo '[boot] WARN: migrations failed or timed out — continuing') && echo \"[boot] starting uvicorn on port ${PORT:-8000}\" && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
+# NOTE: no ${VAR:-default} syntax here — Railway's start-command templating
+# breaks on it and the container exits before running anything. PORT is set
+# to 8000 as a service variable; keep this in sync with it.
+startCommand = "echo '[boot] running migrations' && (timeout -k 10 60 alembic upgrade head && echo '[boot] migrations done' || echo '[boot] WARN: migrations failed or timed out - continuing') && echo '[boot] starting uvicorn on port 8000' && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 healthcheckPath = "/health/live"
 healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"

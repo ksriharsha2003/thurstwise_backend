@@ -3,8 +3,9 @@ builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
 
 [deploy]
-# Run database migrations first, then start the web server on the port Railway provides
-startCommand = "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+# Run database migrations first, then start the web server on the port Railway provides.
+# The echo markers make it obvious in deploy logs which phase a failed boot died in.
+startCommand = "echo '[boot] running migrations' && alembic upgrade head && echo '[boot] migrations done, starting uvicorn on port '$PORT && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
 healthcheckPath = "/health/live"
 healthcheckTimeout = 100
 restartPolicyType = "ON_FAILURE"

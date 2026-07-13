@@ -40,12 +40,20 @@ def sync_migration_url(url_str: str) -> str:
     return url.render_as_string(hide_password=False)
 
 
+_app_db_url = asyncpg_url(settings.database_url)
+
+# Fail fast instead of hanging when the DB is unreachable
+_connect_args: dict = {"timeout": 10, "command_timeout": 30}
+if "-pooler" in (make_url(_app_db_url).host or ""):
+    # Neon's pooled endpoint (PgBouncer, transaction mode) breaks asyncpg's
+    # prepared-statement cache; disable it so pooled URLs work too
+    _connect_args["statement_cache_size"] = 0
+
 engine = create_async_engine(
-    asyncpg_url(settings.database_url),
+    _app_db_url,
     echo=settings.environment == "development",
     pool_pre_ping=True,
-    # Fail fast instead of hanging when the DB is unreachable
-    connect_args={"timeout": 10, "command_timeout": 30},
+    connect_args=_connect_args,
     # Serverless Postgres (Neon) suspends compute when idle, killing pooled
     # connections; recycle them proactively so requests never inherit one.
     pool_recycle=300,

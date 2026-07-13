@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.constants import BENCHMARK_SYMBOL
 from app.database import get_db
 from app.routers.deps import load_prices, require_prices, resolve_meta
-from app.schemas import ApiResponse, EtfComparisonEntry
+from app.schemas import ApiResponse, CompareResult
 from app.services import analytics, cache
 
 # Registered BEFORE the etfs router so /etfs/compare wins over /etfs/{symbol}
@@ -80,7 +80,7 @@ async def _compare_handler(
     return ApiResponse(data=result)
 
 
-@router.get("/compare", response_model=ApiResponse[dict])
+@router.get("/compare", response_model=ApiResponse[CompareResult])
 async def compare_etfs(
     symbols: str = Query(..., description="Comma-separated, e.g. VOO,SPY,QQQ"),
     db: AsyncSession = Depends(get_db),

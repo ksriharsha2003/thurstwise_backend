@@ -1,5 +1,5 @@
 from app.schemas.common import ApiResponse, CamelModel
-from app.schemas.compare import EtfComparisonEntry
+from app.schemas.compare import CompareResult, EtfComparisonEntry
 from app.schemas.dashboard import DashboardMover, DashboardSummary
 from app.schemas.etf_details import (
     EtfDetails,
@@ -13,6 +13,7 @@ from app.schemas.etf_snapshot import EtfQuote, EtfSnapshot
 __all__ = [
     "ApiResponse",
     "CamelModel",
+    "CompareResult",
     "DashboardMover",
     "DashboardSummary",
     "EtfComparisonEntry",

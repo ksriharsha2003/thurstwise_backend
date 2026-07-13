@@ -9,10 +9,13 @@ import app.models  # noqa: F401 — register models on Base.metadata
 
 config = context.config
 
-# Alembic runs sync: strip the +asyncpg driver so psycopg2 is used
-config.set_main_option(
-    "sqlalchemy.url", settings.database_url.replace("+asyncpg", "")
-)
+# Alembic runs sync: strip the +asyncpg driver so psycopg2 is used.
+# Hosted Postgres (Neon) URLs use ?ssl=require for asyncpg; psycopg2
+# expects ?sslmode=require, so translate the parameter name.
+_sync_url = settings.database_url.replace("+asyncpg", "")
+if "ssl=" in _sync_url and "sslmode=" not in _sync_url:
+    _sync_url = _sync_url.replace("ssl=", "sslmode=")
+config.set_main_option("sqlalchemy.url", _sync_url)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

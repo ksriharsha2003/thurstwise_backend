@@ -19,3 +19,9 @@ class EtfComparisonEntry(CamelModel):
     aum: float
     performance_stats: PerformanceStats
     risk_metrics: RiskMetrics
+
+
+class CompareResult(CamelModel):
+    entries: list[EtfComparisonEntry]
+    # Pairwise correlation of daily returns, aligned to the entries order
+    correlation_matrix: list[list[float]]

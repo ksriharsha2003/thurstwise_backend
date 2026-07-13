@@ -124,13 +124,13 @@ app.include_router(health.router)
 
 # --- Route alias: /api/compare → same handler as /api/etfs/compare ---
 from app.routers.compare import _compare_handler  # noqa: E402
-from app.schemas import ApiResponse  # noqa: E402
+from app.schemas import ApiResponse, CompareResult  # noqa: E402
 from fastapi import Depends, Query  # noqa: E402
 
 
 @app.get(
     "/api/compare",
-    response_model=ApiResponse[dict],
+    response_model=ApiResponse[CompareResult],
     tags=["compare"],
 )
 async def compare_alias(

@@ -9,6 +9,9 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 # ---- Runtime stage ----
 FROM python:3.12-slim
 
+# Unbuffered stdout so boot/migration logs appear immediately, even on a hang
+ENV PYTHONUNBUFFERED=1
+
 # Run as non-root
 RUN groupadd -r appuser && useradd -r -g appuser -d /app -s /sbin/nologin appuser
 

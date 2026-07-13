@@ -40,6 +40,10 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     with connectable.connect() as connection:
+        # Bound every migration query so a hung DB fails the deploy fast
+        # instead of blocking it forever
+        connection.exec_driver_sql("SET statement_timeout = '30s'")
+        connection.exec_driver_sql("SET lock_timeout = '15s'")
         context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():
             context.run_migrations()

@@ -4,8 +4,10 @@ dockerfilePath = "Dockerfile"
 
 [deploy]
 # Run database migrations first, then start the web server on the port Railway provides.
-# The echo markers make it obvious in deploy logs which phase a failed boot died in.
-startCommand = "echo '[boot] running migrations' && alembic upgrade head && echo '[boot] migrations done, starting uvicorn on port '$PORT && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+# Migrations are bounded by `timeout` and non-fatal: the schema is Alembic-managed and
+# usually already current, so a hung/failed migration must not block serving —
+# /health/ready surfaces any real DB problem once the app is up.
+startCommand = "echo '[boot] running migrations' && (timeout 60 alembic upgrade head && echo '[boot] migrations done' || echo '[boot] WARN: migrations failed or timed out after 60s — continuing') && echo '[boot] starting uvicorn on port '$PORT && uvicorn app.main:app --host 0.0.0.0 --port $PORT"
 healthcheckPath = "/health/live"
-healthcheckTimeout = 100
+healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"

@@ -82,6 +82,9 @@ app = FastAPI(
     title="Thrustwise Finance API",
     version="1.0.0",
     lifespan=lifespan,
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    openapi_url="/api/openapi.json",
 )
 
 # --- Rate limiting ---
@@ -139,3 +142,36 @@ async def compare_alias(
 ):
     """Alias for /api/etfs/compare — frontend compatibility."""
     return await _compare_handler(symbols=symbols, db=db)
+
+
+# --- Root routes ---
+@app.get("/", include_in_schema=False)
+async def root():
+    return {
+        "service": "Thrustwise Finance API",
+        "version": "1.0.0",
+        "status": "ok",
+        "docs": "/api/docs",
+        "health": "/health/live",
+    }
+
+
+@app.get("/api", include_in_schema=False)
+async def api_root():
+    return {
+        "service": "Thrustwise Finance API",
+        "version": "1.0.0",
+        "endpoints": [
+            "/api/etfs",
+            "/api/etfs/{symbol}",
+            "/api/etfs/{symbol}/quote",
+            "/api/etfs/{symbol}/performance",
+            "/api/etfs/compare",
+            "/api/compare",
+            "/api/dashboard",
+            "/api/dashboard/market",
+            "/health/live",
+            "/health/ready",
+        ],
+        "docs": "/api/docs",
+    }

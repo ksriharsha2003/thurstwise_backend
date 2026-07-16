@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,9 +28,7 @@ if settings.environment == "production":
         "%(asctime)s %(levelname)s %(name)s %(message)s"
     )
 else:
-    formatter = logging.Formatter(
-        "%(asctime)s %(levelname)s %(name)s: %(message)s"
-    )
+    formatter = logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
 log_handler.setFormatter(formatter)
 logger.addHandler(log_handler)
 
@@ -48,7 +46,7 @@ limiter = Limiter(key_func=get_remote_address, default_limits=["60/minute"])
 async def _startup_ingestion() -> None:
     """Backfill history on first boot; no-op when data is current."""
     try:
-        await ingestion.ingest_all()
+        await ingestion.ingest_all(trigger="startup")
         logger.info("Startup ingestion complete")
     except Exception:  # noqa: BLE001
         logger.exception("Startup ingestion failed — API will serve stored data")

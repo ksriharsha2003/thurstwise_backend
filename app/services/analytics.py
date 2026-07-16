@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from app.config import settings
-from app.constants import ETF_EDUCATION, ETF_HOLDINGS, EtfStaticMeta
+from app.constants import ETF_EDUCATION, ETF_HOLDINGS, EtfStaticMeta, MarketIndexMeta
 from app.models import DailyPrice
 
 TRADING_DAYS_PER_YEAR = 252
@@ -49,6 +49,7 @@ def _round(value: float, digits: int = 2) -> float:
 # ---------------------------------------------------------------------------
 # Snapshot / quote
 # ---------------------------------------------------------------------------
+
 
 def compute_snapshot(meta: EtfStaticMeta, prices: list[DailyPrice]) -> dict:
     series = to_series(prices)
@@ -95,6 +96,7 @@ def compute_quote(meta: EtfStaticMeta, prices: list[DailyPrice]) -> dict:
 # Performance chart series
 # ---------------------------------------------------------------------------
 
+
 def compute_performance_series(prices: list[DailyPrice]) -> dict[str, list[dict]]:
     """Record<"1M"|"3M"|"6M"|"1Y"|"5Y", {label, value}[]> for Recharts."""
     series = to_series(prices)
@@ -128,6 +130,7 @@ def _downsample(series: pd.Series, max_points: int = MAX_CHART_POINTS) -> pd.Ser
 # Performance stats & risk metrics
 # ---------------------------------------------------------------------------
 
+
 def _return_since(series: pd.Series, start: pd.Timestamp) -> float:
     """Total return (%) from the last observation at/before `start` to now."""
     window = series[series.index >= start]
@@ -143,7 +146,9 @@ def _return_since(series: pd.Series, start: pd.Timestamp) -> float:
 def compute_performance_stats(prices: list[DailyPrice]) -> dict:
     series = to_series(prices)
     if series.empty:
-        return {k: 0.0 for k in ("ytd", "one_year", "three_year", "five_year", "annualized")}
+        return {
+            k: 0.0 for k in ("ytd", "one_year", "three_year", "five_year", "annualized")
+        }
 
     end = series.index[-1]
     year_start = pd.Timestamp(year=end.year, month=1, day=1)
@@ -152,7 +157,9 @@ def compute_performance_stats(prices: list[DailyPrice]) -> dict:
     window = series[series.index >= five_year_start]
     base = float(window.iloc[0])
     years = max((end - window.index[0]).days / 365.25, 1e-6)
-    annualized = ((float(series.iloc[-1]) / base) ** (1.0 / years) - 1.0) * 100 if base else 0.0
+    annualized = (
+        ((float(series.iloc[-1]) / base) ** (1.0 / years) - 1.0) * 100 if base else 0.0
+    )
 
     return {
         "ytd": _round(_return_since(series, year_start)),
@@ -189,7 +196,13 @@ def compute_risk_metrics(
 ) -> dict:
     series = to_series(prices)
     if len(series) < 2:
-        return {"risk_score": 1.0, "volatility": 0.0, "beta": 0.0, "sharpe_ratio": 0.0, "max_drawdown": 0.0}
+        return {
+            "risk_score": 1.0,
+            "volatility": 0.0,
+            "beta": 0.0,
+            "sharpe_ratio": 0.0,
+            "max_drawdown": 0.0,
+        }
 
     end = series.index[-1]
     one_year = series[series.index >= end - pd.DateOffset(years=1)]
@@ -214,7 +227,9 @@ def compute_risk_metrics(
         annual_return = float(one_year.iloc[-1]) / float(one_year.iloc[0]) - 1.0
     else:
         annual_return = 0.0
-    sharpe = (annual_return - settings.risk_free_rate) / volatility if volatility else 0.0
+    sharpe = (
+        (annual_return - settings.risk_free_rate) / volatility if volatility else 0.0
+    )
 
     volatility_pct = volatility * 100
     max_dd = compute_max_drawdown(prices)
@@ -225,6 +240,82 @@ def compute_risk_metrics(
         "beta": _round(beta),
         "sharpe_ratio": _round(sharpe),
         "max_drawdown": max_dd,
+    }
+
+
+def compute_index_snapshot(meta: MarketIndexMeta, prices: list[DailyPrice]) -> dict:
+    """Dashboard widget payload for a market index (level, not price)."""
+    series = to_series(prices)
+    level = float(series.iloc[-1]) if len(series) else 0.0
+    prev = float(series.iloc[-2]) if len(series) > 1 else level
+    change = level - prev
+
+    return {
+        "symbol": meta.symbol,
+        "name": meta.name,
+        "level": _round(level),
+        "change_amount": _round(change),
+        "change_percent": _round(change / prev * 100 if prev else 0.0),
+        "sparkline": [_round(v) for v in series.tail(SPARKLINE_POINTS).tolist()],
+    }
+
+
+def compute_allocation(
+    symbols: list[str],
+    weights: list[float],
+    all_prices: list[list[DailyPrice]],
+) -> dict:
+    """
+    Blended portfolio metrics for an allocation mix (daily-rebalanced,
+    rule-based). Weights are normalized to sum to 100%.
+    """
+    total = sum(weights)
+    norm = [w / total for w in weights]
+
+    series_list = [to_series(p) for p in all_prices]
+    df = pd.concat(series_list, axis=1, join="inner").dropna()
+    df.columns = symbols
+
+    empty_metrics = {
+        "annualized_return": 0.0,
+        "volatility": 0.0,
+        "sharpe_ratio": 0.0,
+        "max_drawdown": 0.0,
+        "risk_score": 1.0,
+    }
+    allocations = [
+        {"symbol": s, "weight": _round(w * 100)} for s, w in zip(symbols, norm)
+    ]
+    if len(df) < 30:
+        return {
+            "allocations": allocations,
+            "metrics": empty_metrics,
+            "correlation_matrix": compute_correlation_matrix(all_prices),
+        }
+
+    returns = df.pct_change().dropna()
+    blend_returns = (returns * norm).sum(axis=1)
+    growth = (1.0 + blend_returns).cumprod()
+
+    years = max((growth.index[-1] - growth.index[0]).days / 365.25, 1e-6)
+    cagr = float(growth.iloc[-1]) ** (1.0 / years) - 1.0
+    volatility = float(blend_returns.std() * np.sqrt(TRADING_DAYS_PER_YEAR))
+    sharpe = (cagr - settings.risk_free_rate) / volatility if volatility else 0.0
+
+    cumulative_max = growth.cummax()
+    max_dd = float(((growth - cumulative_max) / cumulative_max).min())
+
+    volatility_pct = volatility * 100
+    return {
+        "allocations": allocations,
+        "metrics": {
+            "annualized_return": _round(cagr * 100),
+            "volatility": _round(volatility_pct),
+            "sharpe_ratio": _round(sharpe),
+            "max_drawdown": _round(max_dd * 100),
+            "risk_score": _risk_score(volatility_pct),
+        },
+        "correlation_matrix": compute_correlation_matrix(all_prices),
     }
 
 
@@ -251,12 +342,15 @@ def compute_correlation_matrix(
         return [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
 
     corr = df.corr()
-    return [[_round(corr.iloc[i, j]) for j in range(len(corr))] for i in range(len(corr))]
+    return [
+        [_round(corr.iloc[i, j]) for j in range(len(corr))] for i in range(len(corr))
+    ]
 
 
 # ---------------------------------------------------------------------------
 # Full details payload
 # ---------------------------------------------------------------------------
+
 
 def compute_details(
     meta: EtfStaticMeta,

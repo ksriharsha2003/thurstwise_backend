@@ -20,9 +20,9 @@ class PerformanceStats(CamelModel):
 
 
 class RiskMetrics(CamelModel):
-    risk_score: float      # rule-based 1-10
-    volatility: float      # annualized, percent
-    beta: float            # vs SPY
+    risk_score: float  # rule-based 1-10
+    volatility: float  # annualized, percent
+    beta: float  # vs SPY
     sharpe_ratio: float
     max_drawdown: float = 0.0  # peak-to-trough decline, percent
 

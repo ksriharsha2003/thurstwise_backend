@@ -5,6 +5,7 @@ Revises:
 Create Date: 2026-07-09
 
 """
+
 from typing import Sequence, Union
 
 from alembic import op
@@ -48,9 +49,7 @@ def upgrade() -> None:
         sa.Column("volume", sa.BigInteger(), nullable=False, server_default="0"),
         sa.UniqueConstraint("symbol", "date", name="uq_daily_prices_symbol_date"),
     )
-    op.create_index(
-        "ix_daily_prices_symbol_date", "daily_prices", ["symbol", "date"]
-    )
+    op.create_index("ix_daily_prices_symbol_date", "daily_prices", ["symbol", "date"])
 
 
 def downgrade() -> None:

@@ -1,6 +1,12 @@
 from app.schemas.common import ApiResponse, CamelModel
-from app.schemas.compare import CompareResult, EtfComparisonEntry
-from app.schemas.dashboard import DashboardMover, DashboardSummary
+from app.schemas.compare import (
+    AllocationItem,
+    AllocationMetrics,
+    AllocationResult,
+    CompareResult,
+    EtfComparisonEntry,
+)
+from app.schemas.dashboard import DashboardMover, DashboardSummary, MarketIndex
 from app.schemas.etf_details import (
     EtfDetails,
     Holding,
@@ -11,6 +17,9 @@ from app.schemas.etf_details import (
 from app.schemas.etf_snapshot import EtfQuote, EtfSnapshot
 
 __all__ = [
+    "AllocationItem",
+    "AllocationMetrics",
+    "AllocationResult",
     "ApiResponse",
     "CamelModel",
     "CompareResult",
@@ -21,6 +30,7 @@ __all__ = [
     "EtfQuote",
     "EtfSnapshot",
     "Holding",
+    "MarketIndex",
     "PerformancePoint",
     "PerformanceStats",
     "RiskMetrics",

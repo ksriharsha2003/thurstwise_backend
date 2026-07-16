@@ -49,7 +49,9 @@ async def list_etfs(
 
     message = None
     if skipped:
-        message = f"Price data unavailable for {', '.join(skipped)}; omitted from results"
+        message = (
+            f"Price data unavailable for {', '.join(skipped)}; omitted from results"
+        )
 
     await cache.set_json(cache_key, snapshots)
     return ApiResponse(data=snapshots, message=message)

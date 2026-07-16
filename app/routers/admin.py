@@ -11,7 +11,6 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app.config import settings
-from app.schemas import ApiResponse
 from app.services import ingestion
 
 logger = logging.getLogger(__name__)
@@ -50,7 +49,7 @@ async def trigger_refresh(request: Request):
     async def _run_refresh():
         async with _refresh_lock:
             try:
-                await ingestion.ingest_all()
+                await ingestion.ingest_all(trigger="manual")
                 logger.info("Admin-triggered refresh completed successfully")
             except Exception:
                 logger.exception("Admin-triggered refresh failed")

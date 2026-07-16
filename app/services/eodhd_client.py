@@ -71,7 +71,9 @@ async def fetch_eod_history(
                 data = response.json()
 
             if not isinstance(data, list):
-                logger.warning("Unexpected EODHD payload for %s: %r", eodhd_symbol, data)
+                logger.warning(
+                    "Unexpected EODHD payload for %s: %r", eodhd_symbol, data
+                )
                 return []
             return data
 

@@ -37,7 +37,6 @@ def require_prices(prices: list[DailyPrice], symbol: str) -> None:
         raise HTTPException(
             status_code=503,
             detail=(
-                f"Price data for {symbol} has not been ingested yet. "
-                "Try again shortly."
+                f"Price data for {symbol} has not been ingested yet. Try again shortly."
             ),
         )

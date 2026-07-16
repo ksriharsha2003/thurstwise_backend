@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.constants import ETF_REGISTRY
+from app.constants import ETF_REGISTRY, INDEX_REGISTRY
 from app.database import get_db
 from app.routers.deps import load_prices
 from app.schemas import ApiResponse, DashboardSummary
@@ -41,6 +41,17 @@ async def _dashboard_handler(db: AsyncSession = Depends(get_db)):
     ranked = sorted(snapshots, key=lambda s: s["change_percent"], reverse=True)
     top, worst = ranked[0], ranked[-1]
 
+    # Index-level widgets (S&P 500, NASDAQ, Dow) — omit any not yet ingested
+    indices = []
+    for index_symbol, index_meta in INDEX_REGISTRY.items():
+        index_prices = await load_prices(db, index_symbol, limit=40)
+        if not index_prices:
+            logger.warning(
+                "No index data for %s — omitting from dashboard", index_symbol
+            )
+            continue
+        indices.append(analytics.compute_index_snapshot(index_meta, index_prices))
+
     summary = {
         "as_of": as_of,
         "total_etfs": len(snapshots),
@@ -57,6 +68,7 @@ async def _dashboard_handler(db: AsyncSession = Depends(get_db)):
         "average_expense_ratio": round(
             sum(s["expense_ratio"] for s in snapshots) / len(snapshots), 4
         ),
+        "indices": indices,
         "snapshots": snapshots,
     }
 

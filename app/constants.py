@@ -20,21 +20,41 @@ PLAIN_SYMBOLS: list[str] = [s.replace(".US", "") for s in ETF_SYMBOLS_US]
 # Benchmark used for beta calculations
 BENCHMARK_SYMBOL = "SPY"
 
+
+@dataclass(frozen=True)
+class MarketIndexMeta:
+    """A market index tracked for the dashboard (EODHD .INDX feed)."""
+
+    symbol: str  # plain, e.g. "GSPC"
+    name: str
+
+    def eodhd_symbol(self) -> str:
+        return f"{self.symbol}.INDX"
+
+
+# Dashboard market-summary indices (stored in daily_prices like ETFs,
+# but never exposed as explorable products)
+INDEX_REGISTRY: dict[str, MarketIndexMeta] = {
+    "GSPC": MarketIndexMeta(symbol="GSPC", name="S&P 500"),
+    "IXIC": MarketIndexMeta(symbol="IXIC", name="NASDAQ Composite"),
+    "DJI": MarketIndexMeta(symbol="DJI", name="Dow Jones Industrial Average"),
+}
+
 # Filter chips shown in the ETF Explorer
 FILTER_CATEGORIES = ["All", "Equity", "Index", "Technology", "Gold", "Treasury"]
 
 
 @dataclass(frozen=True)
 class EtfStaticMeta:
-    symbol: str          # plain, e.g. "VOO"
+    symbol: str  # plain, e.g. "VOO"
     name: str
     category: str
     issuer: str
-    subtitle: str        # short description for cards
-    risk_level: str      # "Low" | "Moderate" | "High"
+    subtitle: str  # short description for cards
+    risk_level: str  # "Low" | "Moderate" | "High"
     expense_ratio: float
     inception_date: str  # ISO date
-    aum_usd: float       # USD
+    aum_usd: float  # USD
     dividend_yield: float
     fund_objective: str
     fund_type: str

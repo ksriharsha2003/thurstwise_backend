@@ -51,7 +51,10 @@ def _mark_unavailable(op: str, key: str, exc: Exception) -> None:
     _unavailable_until = time.monotonic() + _COOLDOWN_SECONDS
     logger.warning(
         "Redis %s failed for %s (%s) — cache disabled for %ss",
-        op, key, exc, _COOLDOWN_SECONDS,
+        op,
+        key,
+        exc,
+        _COOLDOWN_SECONDS,
     )
 
 

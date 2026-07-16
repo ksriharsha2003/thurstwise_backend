@@ -4,7 +4,7 @@ SQLAlchemy model for daily OHLCV data ingested from EODHD.
 
 import datetime
 
-from sqlalchemy import BigInteger, Date, DateTime, Float, Index, String, UniqueConstraint, text
+from sqlalchemy import BigInteger, Date, DateTime, Float, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base

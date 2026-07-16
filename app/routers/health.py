@@ -11,8 +11,8 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.database import AsyncSessionLocal, get_db
-from app.models import DailyPrice
+from app.database import get_db
+from app.models import DailyPrice, IngestionRun
 
 logger = logging.getLogger(__name__)
 
@@ -36,12 +36,8 @@ async def health_ready(db: AsyncSession = Depends(get_db)):
         await db.execute(text("SELECT 1"))
 
         # Data freshness
-        latest_date = await db.scalar(
-            select(func.max(DailyPrice.date))
-        )
-        price_rows = await db.scalar(
-            select(func.count(DailyPrice.id))
-        )
+        latest_date = await db.scalar(select(func.max(DailyPrice.date)))
+        price_rows = await db.scalar(select(func.count(DailyPrice.id)))
 
         if latest_date is None:
             return JSONResponse(
@@ -57,12 +53,31 @@ async def health_ready(db: AsyncSession = Depends(get_db)):
         today = datetime.date.today()
         stale_days = (today - latest_date).days
 
+        last_run = (
+            await db.execute(
+                select(IngestionRun).order_by(IngestionRun.id.desc()).limit(1)
+            )
+        ).scalar_one_or_none()
+
         result = {
             "status": "ready" if stale_days <= STALENESS_THRESHOLD_DAYS else "stale",
             "priceRows": price_rows or 0,
             "latestDate": latest_date.isoformat(),
             "staleDays": stale_days,
             "environment": settings.environment,
+            "lastIngestion": (
+                {
+                    "status": last_run.status,
+                    "trigger": last_run.trigger,
+                    "startedAt": last_run.started_at.isoformat()
+                    if last_run.started_at
+                    else None,
+                    "rowsInserted": last_run.rows_inserted,
+                    "symbolsFailed": last_run.symbols_failed,
+                }
+                if last_run
+                else None
+            ),
         }
 
         if stale_days > STALENESS_THRESHOLD_DAYS:

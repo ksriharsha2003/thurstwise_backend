@@ -12,10 +12,8 @@ These tests use hand-computed expected values to verify:
 """
 
 import datetime
-import math
 from unittest.mock import MagicMock
 
-import numpy as np
 import pytest
 
 from app.services import analytics
@@ -63,7 +61,9 @@ def _make_series(
 
 class TestComputeSnapshot:
     def test_basic_snapshot(self):
-        prices = _make_series("VOO", datetime.date(2024, 1, 2), [100.0, 102.0, 101.0, 103.0])
+        prices = _make_series(
+            "VOO", datetime.date(2024, 1, 2), [100.0, 102.0, 101.0, 103.0]
+        )
         meta = MagicMock()
         meta.symbol = "VOO"
         meta.name = "Vanguard S&P 500"
@@ -100,8 +100,24 @@ class TestComputeSnapshot:
 
 class TestComputeQuote:
     def test_basic_quote(self):
-        p1 = _make_price("VOO", datetime.date(2024, 7, 1), 520.0, open_=518.0, high=522.0, low=517.0, volume=3500000)
-        p2 = _make_price("VOO", datetime.date(2024, 7, 2), 525.0, open_=521.0, high=526.0, low=520.0, volume=4000000)
+        p1 = _make_price(
+            "VOO",
+            datetime.date(2024, 7, 1),
+            520.0,
+            open_=518.0,
+            high=522.0,
+            low=517.0,
+            volume=3500000,
+        )
+        p2 = _make_price(
+            "VOO",
+            datetime.date(2024, 7, 2),
+            525.0,
+            open_=521.0,
+            high=526.0,
+            low=520.0,
+            volume=4000000,
+        )
         meta = MagicMock()
         meta.symbol = "VOO"
 
@@ -185,7 +201,9 @@ class TestComputeRiskMetrics:
 class TestMaxDrawdown:
     def test_no_drawdown(self):
         """Monotonically increasing → 0% drawdown."""
-        prices = _make_series("VOO", datetime.date(2024, 1, 2), [100, 101, 102, 103, 104])
+        prices = _make_series(
+            "VOO", datetime.date(2024, 1, 2), [100, 101, 102, 103, 104]
+        )
         dd = analytics.compute_max_drawdown(prices)
         assert dd == 0.0
 
@@ -206,7 +224,11 @@ class TestMaxDrawdown:
 class TestCorrelationMatrix:
     def test_identical_series(self):
         """Two identical series should have correlation 1.0."""
-        prices = _make_series("VOO", datetime.date(2024, 1, 2), [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111])
+        prices = _make_series(
+            "VOO",
+            datetime.date(2024, 1, 2),
+            [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111],
+        )
         corr = analytics.compute_correlation_matrix([prices, prices])
         assert corr[0][0] == 1.0
         assert corr[0][1] == 1.0
@@ -222,7 +244,9 @@ class TestCorrelationMatrix:
 class TestPerformanceSeries:
     def test_produces_all_ranges(self):
         """Should produce entries for all 5 range keys."""
-        prices = _make_series("VOO", datetime.date(2019, 1, 2), [100 + i * 0.1 for i in range(1300)])
+        prices = _make_series(
+            "VOO", datetime.date(2019, 1, 2), [100 + i * 0.1 for i in range(1300)]
+        )
         series = analytics.compute_performance_series(prices)
         assert set(series.keys()) == {"1M", "3M", "6M", "1Y", "5Y"}
         for key in series:
@@ -239,10 +263,14 @@ class TestPerformanceSeries:
 
     def test_downsamples_to_max_points(self):
         """Long series should be downsampled to ≤ MAX_CHART_POINTS."""
-        prices = _make_series("VOO", datetime.date(2019, 1, 2), [100 + i * 0.01 for i in range(1300)])
+        prices = _make_series(
+            "VOO", datetime.date(2019, 1, 2), [100 + i * 0.01 for i in range(1300)]
+        )
         series = analytics.compute_performance_series(prices)
         for key in series:
-            assert len(series[key]) <= analytics.MAX_CHART_POINTS + 1  # +1 for final point
+            assert (
+                len(series[key]) <= analytics.MAX_CHART_POINTS + 1
+            )  # +1 for final point
 
 
 class TestRiskScore:

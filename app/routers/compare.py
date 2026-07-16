@@ -4,10 +4,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.constants import BENCHMARK_SYMBOL
 from app.database import get_db
 from app.routers.deps import load_prices, require_prices, resolve_meta
-from app.schemas import ApiResponse, CompareResult
+from app.schemas import AllocationResult, ApiResponse, CompareResult
 from app.services import analytics, cache
 
-# Registered BEFORE the etfs router so /etfs/compare wins over /etfs/{symbol}
+# Registered BEFORE the etfs router so /etfs/compare and /etfs/allocation
+# win over the dynamic /etfs/{symbol} route
 router = APIRouter(prefix="/etfs", tags=["compare"])
 
 
@@ -27,7 +28,8 @@ async def _compare_handler(
 
     if not 2 <= len(requested) <= 4:
         raise HTTPException(
-            status_code=422, detail="Provide between 2 and 4 distinct symbols to compare."
+            status_code=422,
+            detail="Provide between 2 and 4 distinct symbols to compare.",
         )
 
     cache_key = f"tw:v1:compare:{','.join(sorted(requested))}"
@@ -86,3 +88,63 @@ async def compare_etfs(
     db: AsyncSession = Depends(get_db),
 ):
     return await _compare_handler(symbols=symbols, db=db)
+
+
+@router.get("/allocation", response_model=ApiResponse[AllocationResult])
+async def allocation_mix(
+    allocations: str = Query(
+        ...,
+        description="Comma-separated SYMBOL:WEIGHT pairs, e.g. VOO:60,SHY:30,GLD:10",
+    ),
+    db: AsyncSession = Depends(get_db),
+):
+    """Blended portfolio metrics for an allocation mix (rule-based)."""
+    symbols: list[str] = []
+    weights: list[float] = []
+    for part in allocations.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if ":" not in part:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Bad allocation '{part}' — expected SYMBOL:WEIGHT, e.g. VOO:60",
+            )
+        raw_symbol, raw_weight = part.split(":", 1)
+        symbol = raw_symbol.strip().upper()
+        try:
+            weight = float(raw_weight)
+        except ValueError:
+            raise HTTPException(
+                status_code=422, detail=f"Weight for {symbol} is not a number"
+            ) from None
+        if weight <= 0:
+            raise HTTPException(
+                status_code=422, detail=f"Weight for {symbol} must be positive"
+            )
+        if symbol in symbols:
+            raise HTTPException(status_code=422, detail=f"Duplicate symbol {symbol}")
+        symbols.append(symbol)
+        weights.append(weight)
+
+    if not 2 <= len(symbols) <= 6:
+        raise HTTPException(
+            status_code=422, detail="Provide between 2 and 6 allocations."
+        )
+
+    normalized_key = ",".join(f"{s}:{w:g}" for s, w in sorted(zip(symbols, weights)))
+    cache_key = f"tw:v1:allocation:{normalized_key}"
+    cached = await cache.get_json(cache_key)
+    if cached is not None:
+        return ApiResponse(data=cached)
+
+    all_prices = []
+    for symbol in symbols:
+        resolve_meta(symbol)  # 404 on unknown symbol
+        prices = await load_prices(db, symbol)
+        require_prices(prices, symbol)
+        all_prices.append(prices)
+
+    result = analytics.compute_allocation(symbols, weights, all_prices)
+    await cache.set_json(cache_key, result)
+    return ApiResponse(data=result)

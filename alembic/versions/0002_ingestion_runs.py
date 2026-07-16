@@ -5,6 +5,7 @@ Revises: 0001
 Create Date: 2026-07-09
 
 """
+
 from typing import Sequence, Union
 
 from alembic import op
@@ -65,9 +66,7 @@ def downgrade() -> None:
     op.drop_column("daily_prices", "created_at")
 
     # Recreate redundant index
-    op.create_index(
-        "ix_daily_prices_symbol_date", "daily_prices", ["symbol", "date"]
-    )
+    op.create_index("ix_daily_prices_symbol_date", "daily_prices", ["symbol", "date"])
 
     # Recreate etf_metadata
     op.create_table(
